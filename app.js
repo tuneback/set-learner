@@ -224,8 +224,8 @@ const btnResetTempo = document.getElementById("btn-reset-tempo");
 const audioStatusEl = document.getElementById("audio-status");
 
 const papersContainer = document.getElementById("papers-container");
+const sheetEditVisibility = document.getElementById("sheet-edit-visibility");
 const chordsSourceNoteEl = document.getElementById("chords-source-note");
-const chordGridContainer = document.getElementById("chord-grid-container");
 const capoSelect = document.getElementById("capo-select");
 const chordDiagramsEl = document.getElementById("chord-diagrams");
 const tuningTabBtns = document.querySelectorAll(".tab-btn");
@@ -1123,105 +1123,12 @@ function extractChordsFromAbc(abcText) {
   return unique;
 }
 
-function getChordGridForTune(itemId, tuneIdx, tune) {
-  const key = `${itemId}__${tuneIdx}`;
-  if (privateChordGrids[key]) return privateChordGrids[key];
-  if (savedChordGrids[key]) return savedChordGrids[key];
-
-  const palette = MODE_CHORDS[tune.mode] || ["D", "G", "A", "Em"];
-  const root = palette[0] || "D";
-  const sub = palette[1] || "G";
-  const dom = palette[2] || "A";
-  return {
-    partA: [root, "%", sub, dom, root, "%", sub, root],
-    partB: [sub, "%", root, dom, sub, "%", dom, root]
-  };
-}
-
-function renderChordGrid(item) {
-  chordGridContainer.innerHTML = "";
-  const tunes = item.tunes || [];
-  if (!tunes.length) return;
-
-  tunes.forEach((t, idx) => {
-    const grid = getChordGridForTune(item.id, idx, t);
-    const card = document.createElement("div");
-    card.className = "chord-grid-tune";
-    const keyLabel = MODE_LABELS[t.mode] || t.mode;
-
-    const buildRow = (partKey, bars) =>
-      bars.map((ch, bIdx) => {
-        const shape = currentCapo ? transposeChordName(ch, -currentCapo) : ch;
-        const placeholder = currentCapo ? `${ch} (${shape})` : ch;
-        return `<input type="text" class="chord-bar-cell" data-part="${partKey}" data-bar="${bIdx}" value="${ch}" title="${placeholder}" />`;
-      }).join("");
-
-    card.innerHTML = `
-      <div class="chord-grid-tune-header">
-        <strong>${tunes.length > 1 ? `Tune ${idx + 1}: ` : ""}${t.title} <span class="muted">(${keyLabel}${currentCapo ? ` • Capo ${currentCapo}` : ""})</span></strong>
-        <div style="display: flex; gap: 0.35rem;">
-          <button type="button" class="btn btn-small btn-grid-priv">Save Private</button>
-          <button type="button" class="btn btn-small btn-grid-pub">Save Public</button>
-        </div>
-      </div>
-      <div class="chord-grid-part-label">Part A (8 bars)</div>
-      <div class="chord-bar-row">${buildRow("partA", grid.partA)}</div>
-      <div class="chord-grid-part-label">Part B (8 bars)</div>
-      <div class="chord-bar-row">${buildRow("partB", grid.partB)}</div>
-    `;
-
-    const collectGrid = () => {
-      const partA = [...card.querySelectorAll('.chord-bar-cell[data-part="partA"]')].map(i => i.value.trim() || "%");
-      const partB = [...card.querySelectorAll('.chord-bar-cell[data-part="partB"]')].map(i => i.value.trim() || "%");
-      return { partA, partB };
-    };
-
-    card.querySelectorAll(".chord-bar-cell").forEach(inp => {
-      inp.addEventListener("change", () => {
-        const key = `${item.id}__${idx}`;
-        privateChordGrids[key] = collectGrid();
-        saveJson(PRIVATE_CHORD_GRIDS_KEY, privateChordGrids);
-        renderChordDiagrams(item);
-      });
-    });
-
-    card.querySelector(".btn-grid-priv").addEventListener("click", (e) => {
-      const key = `${item.id}__${idx}`;
-      privateChordGrids[key] = collectGrid();
-      saveJson(PRIVATE_CHORD_GRIDS_KEY, privateChordGrids);
-      e.target.textContent = "Saved!";
-      setTimeout(() => { e.target.textContent = "Save Private"; }, 1200);
-    });
-
-    card.querySelector(".btn-grid-pub").addEventListener("click", async (e) => {
-      const key = `${item.id}__${idx}`;
-      savedChordGrids[key] = collectGrid();
-      saveJson(PUBLIC_CHORD_GRIDS_KEY, savedChordGrids);
-      delete privateChordGrids[key];
-      saveJson(PRIVATE_CHORD_GRIDS_KEY, privateChordGrids);
-      e.target.textContent = "Syncing…";
-      await autoPushCloudSync();
-      e.target.textContent = "Saved Public";
-      setTimeout(() => { e.target.textContent = "Save Public"; }, 1200);
-    });
-
-    chordGridContainer.appendChild(card);
-  });
-}
-
 function renderChordDiagrams(item) {
   const tunes = item.tunes || [];
   let chords = [];
   let fromInline = false;
 
-  tunes.forEach((t, idx) => {
-    const key = `${item.id}__${idx}`;
-    const customGrid = privateChordGrids[key] || savedChordGrids[key];
-    if (customGrid) {
-      [...customGrid.partA, ...customGrid.partB].forEach(c => {
-        if (c && c !== "%" && !chords.includes(c)) chords.push(c);
-      });
-    }
+  tunes.forEach((t) => {
     const inline = extractChordsFromAbc(t.abc);
     if (inline.length) {
       fromInline = true;
@@ -1243,12 +1150,26 @@ function renderChordDiagrams(item) {
   }).join("");
 }
 
+function saveActiveTunesList(newTunesList, isPublic) {
+  if (!activeItem) return;
+  const targetMap = isPublic ? savedEditedTracks : privateEditedTracks;
+  targetMap[activeItem.id] = {
+    ...(targetMap[activeItem.id] || {}),
+    tunes: newTunesList
+  };
+  saveJson(isPublic ? EDITED_TRACKS_KEY : PRIVATE_EDITED_TRACKS_KEY, targetMap);
+  rebuildAllItems();
+  const updated = allItems.find(x => x.id === activeItem.id);
+  if (updated) selectItem(updated);
+  if (isPublic) autoPushCloudSync();
+}
+
 function renderSheetMusicForSet(item) {
   papersContainer.innerHTML = "";
   const tunes = item.tunes || [];
 
   if (!tunes.length) {
-    papersContainer.innerHTML = `<p class="muted">No automatic match found on The Session for "${item.title}".</p>`;
+    papersContainer.innerHTML = `<p class="muted">No sheet music attached yet. Use "+ Search &amp; Add from The Session" above.</p>`;
     return;
   }
 
@@ -1269,11 +1190,24 @@ function renderSheetMusicForSet(item) {
           <span class="badge secondary">${keyLabel}</span>
           <span class="badge secondary" title="Harp key signature">Harp: ${harpLabel}</span>
           ${changeText ? `<span class="badge private-stamp" title="Harp lever change from previous tune">Change: ${changeText}</span>` : ""}
+          <button type="button" class="btn btn-small btn-replace-tune" title="Replace this sheet music 1-to-1">Replace</button>
+          <button type="button" class="btn btn-small btn-delete-tune" title="Remove this sheet music">Delete</button>
           <a href="https://thesession.org/tunes/${t.tuneId}" target="_blank" rel="noopener" class="ext-link">The Session ↗</a>
         </div>
       </div>
       <div id="paper-${idx}" class="paper"></div>
     `;
+
+    block.querySelector(".btn-replace-tune").addEventListener("click", () => {
+      openSessionSearchModal(idx, t.title);
+    });
+
+    block.querySelector(".btn-delete-tune").addEventListener("click", () => {
+      const updatedTunes = tunes.filter((_, i) => i !== idx);
+      const isPublic = sheetEditVisibility.value === "public";
+      saveActiveTunesList(updatedTunes, isPublic);
+    });
+
     papersContainer.appendChild(block);
 
     ABCJS.renderAbc(`paper-${idx}`, t.abc, {
@@ -1409,7 +1343,6 @@ function renderActiveItem() {
   renderAutoLoopButtons(activeItem);
   renderSegmentsEditor();
   renderSheetMusicForSet(activeItem);
-  renderChordGrid(activeItem);
   renderChordDiagrams(activeItem);
 
   synthTuneSelect.innerHTML = "";
@@ -1551,7 +1484,6 @@ async function runCountInIfEnabled() {
 capoSelect.addEventListener("change", () => {
   currentCapo = Number(capoSelect.value) || 0;
   if (activeItem) {
-    renderChordGrid(activeItem);
     renderChordDiagrams(activeItem);
   }
 });
@@ -1743,17 +1675,29 @@ tuningTabBtns.forEach(btn => {
   });
 });
 
-// Manual Search & Attach from The Session
+// Manual Search & Attach / Replace from The Session
 const sessionSearchModal = document.getElementById("session-search-modal");
 const sessionSearchInput = document.getElementById("session-search-input");
 const sessionSearchStatus = document.getElementById("session-search-status");
 const sessionSearchResults = document.getElementById("session-search-results");
+let sessionReplaceIdx = null;
+
+function openSessionSearchModal(replaceIdx = null, prefill = "") {
+  sessionReplaceIdx = replaceIdx;
+  sessionSearchInput.value = prefill || (activeItem ? activeItem.title.split(/[/,&-]/)[0].trim() : "");
+  document.getElementById("session-attach-visibility").value = sheetEditVisibility.value || "private";
+  sessionSearchResults.innerHTML = "";
+  sessionSearchStatus.textContent = replaceIdx !== null
+    ? `Replacing Tune ${replaceIdx + 1}. Search and select the replacement tune.`
+    : "Enter a tune name and click Search.";
+  sessionSearchModal.showModal();
+  if (replaceIdx !== null && sessionSearchInput.value) {
+    runSessionSearch();
+  }
+}
 
 document.getElementById("btn-open-session-search").addEventListener("click", () => {
-  sessionSearchInput.value = activeItem ? activeItem.title.split(/[/,&-]/)[0].trim() : "";
-  sessionSearchResults.innerHTML = "";
-  sessionSearchStatus.textContent = "Enter a tune name and click Search.";
-  sessionSearchModal.showModal();
+  openSessionSearchModal(null, "");
 });
 
 async function runSessionSearch() {
@@ -1776,7 +1720,7 @@ async function runSessionSearch() {
       row.className = "builder-item";
       row.innerHTML = `
         <span><strong>${t.name}</strong> <span class="muted">(${t.type || "tune"})</span></span>
-        <button type="button" class="btn btn-primary btn-small">+ Attach</button>
+        <button type="button" class="btn btn-primary btn-small">${sessionReplaceIdx !== null ? "Replace" : "+ Attach"}</button>
       `;
       row.querySelector("button").addEventListener("click", async () => {
         if (!activeItem) return;
@@ -1799,18 +1743,14 @@ async function runSessionSearch() {
           abc: abcFull
         };
 
-        const currentTunes = [...(activeItem.tunes || []), newTuneObj];
+        const currentTunes = [...(activeItem.tunes || [])];
+        if (sessionReplaceIdx !== null && sessionReplaceIdx < currentTunes.length) {
+          currentTunes[sessionReplaceIdx] = newTuneObj;
+        } else {
+          currentTunes.push(newTuneObj);
+        }
         const isPublic = document.getElementById("session-attach-visibility").value === "public";
-        const targetMap = isPublic ? savedEditedTracks : privateEditedTracks;
-        targetMap[activeItem.id] = {
-          ...(targetMap[activeItem.id] || {}),
-          tunes: currentTunes
-        };
-        saveJson(isPublic ? EDITED_TRACKS_KEY : PRIVATE_EDITED_TRACKS_KEY, targetMap);
-        rebuildAllItems();
-        const updated = allItems.find(x => x.id === activeItem.id);
-        if (updated) selectItem(updated);
-        if (isPublic) autoPushCloudSync();
+        saveActiveTunesList(currentTunes, isPublic);
         sessionSearchModal.close();
       });
       sessionSearchResults.appendChild(row);

@@ -266,16 +266,22 @@
       <section class="sheet-panel" id="sheet-panel">
         <div class="chords-header" style="margin-bottom: 0.75rem;">
           <h3 style="margin: 0; font-size: 1.05rem;">Printed Notation &amp; Bars</h3>
-          <button id="btn-open-session-search" class="btn btn-small" type="button">+ Search &amp; Attach from The Session</button>
+          <div style="display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap;">
+            <select id="sheet-edit-visibility" class="btn btn-small" aria-label="Sheet edit visibility">
+              <option value="private">Private</option>
+              <option value="public">Public (Team)</option>
+            </select>
+            <button id="btn-open-session-search" class="btn btn-small" type="button">+ Search &amp; Add from The Session</button>
+          </div>
         </div>
         <div id="papers-container"></div>
       </section>
 
-      <!-- Accompaniment Chords, Capo, Bar Grid & DADGAD Cheatsheet -->
+      <!-- Accompaniment Chords, Capo & DADGAD Cheatsheet -->
       <section class="chords-panel">
         <div class="chords-header">
           <div>
-            <h3>Accompaniment Chords &amp; Bar Grid</h3>
+            <h3>Accompaniment Chords</h3>
             <p id="chords-source-note" class="chords-source-note"></p>
           </div>
           <div class="tuning-tabs" role="tablist" aria-label="Accompaniment tuning">
@@ -292,9 +298,6 @@
             <button id="btn-open-dadgad-cheatsheet" class="btn btn-secondary btn-small" type="button">DADGAD Cheatsheet</button>
           </div>
         </div>
-
-        <!-- Editable Bar-by-Bar Chord Grid (Part A & Part B) -->
-        <div id="chord-grid-container" class="chord-grid-container"></div>
 
         <div id="chord-diagrams" class="chord-diagrams"></div>
       </section>
