@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Irish Session Companion — Pub Snug &amp; Ink</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/abcjs@6.4.4/abcjs-audio.min.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- PIN Access Gate -->
+  <div id="pin-gate" class="pin-gate">
+    <form id="pin-form" class="pin-card">
+      <svg class="masthead-svg" viewBox="0 0 64 24" width="64" height="24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <line x1="4" y1="12" x2="60" y2="12" />
+        <rect x="6" y="8" width="10" height="8" rx="1" />
+        <circle cx="24" cy="12" r="1.5" />
+        <circle cx="31" cy="12" r="1.5" />
+        <circle cx="38" cy="12" r="1.5" />
+        <circle cx="45" cy="12" r="1.5" />
+        <circle cx="52" cy="12" r="1.5" />
+      </svg>
+      <h2>Irish Session Companion</h2>
+      <p class="muted" style="font-size: 0.86rem; margin-top: 0;">Private practice &amp; curation space. Enter team PIN:</p>
+      <input id="pin-input" type="password" inputmode="numeric" placeholder="Enter PIN" autocomplete="off" autofocus />
+      <button class="btn btn-primary" type="submit" style="width: 100%;">Unlock</button>
+      <p id="pin-error" class="pin-error hidden">Incorrect PIN. Try again.</p>
+    </form>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar-brand">
+      <!-- Subtle Tin Whistle SVG Line-Art -->
+      <svg class="masthead-svg" viewBox="0 0 56 28" width="52" height="26" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <path d="M4 14 L52 14" stroke-linecap="round" />
+        <rect x="6" y="9" width="11" height="10" rx="1" />
+        <circle cx="24" cy="14" r="1.4" fill="currentColor" />
+        <circle cx="30" cy="14" r="1.4" fill="currentColor" />
+        <circle cx="36" cy="14" r="1.4" fill="currentColor" />
+        <circle cx="42" cy="14" r="1.4" fill="currentColor" />
+        <circle cx="48" cy="14" r="1.4" fill="currentColor" />
+      </svg>
+      <div>
+        <h1>Irish Session Companion <span id="header-count-badge" class="stamp-badge">216 tracks</span></h1>
+        <p class="subtitle">Archival Tune Book &amp; Play-Along Console • Inspired by <a href="https://tradalong.org/" target="_blank" rel="noopener" style="color: var(--accent); text-decoration: none; font-weight: 600;">tradalong.org ↗</a></p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="btn-session-mode" class="btn btn-secondary" type="button">Theme: light</button>
+      <button id="btn-open-add-track" class="btn btn-secondary" type="button">+ Add Track</button>
+      <button id="btn-open-set-builder" class="btn btn-secondary" type="button">Set Builder</button>
+      <button id="btn-open-sync" class="btn btn-secondary" type="button">Team Sync</button>
+      <span id="sync-badge" class="mono-status">Local mode</span>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="filter-group">
+        <label for="search-input">Search track or tune</label>
+        <input id="search-input" type="search" placeholder="e.g. Bucks of Oranmore, Kesh…" />
+      </div>
+
+      <div class="filter-group">
+        <label for="filter-source">Collection / Source</label>
+        <select id="filter-source">
+          <option value="all">All sources</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label for="filter-rhythm">Tune Type / Rhythm</label>
+        <select id="filter-rhythm">
+          <option value="all">All rhythms</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+          <label for="filter-folder" style="margin: 0;">Tunebook / Folder</label>
+          <button id="btn-open-folder-modal" class="btn btn-small" type="button" style="padding: 0.15rem 0.45rem; font-size: 0.72rem;">+ New Tunebook</button>
+        </div>
+        <select id="filter-folder">
+          <option value="all">All tunebooks</option>
+        </select>
+      </div>
+
+      <div class="tune-count" id="tune-count">Loading tune book…</div>
+      <ul id="tune-list" class="tune-list"></ul>
+    </aside>
+
+    <main class="main-content">
+      <section class="tune-header" id="tune-header">
+        <div>
+          <h2 id="tune-title">Select a track or set</h2>
+          <div class="badges" id="tune-badges"></div>
+        </div>
+        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+          <select id="assign-folder-select" class="btn btn-small" style="padding: 0.28rem 0.5rem;" aria-label="Add to Tunebook">
+            <option value="">+ Add to Tunebook…</option>
+          </select>
+          <button id="btn-edit-track" class="btn btn-small" type="button">Edit Track</button>
+          <div class="external-links" id="session-links"></div>
+        </div>
+      </section>
+
+      <!-- Tactile Transport & Play-Along Console -->
+      <section class="controls-panel">
+        <div class="player-mode-tabs">
+          <button id="tab-mode-main" class="mode-tab active" type="button">Real Recording (YouTube / BSS MP3)</button>
+          <button id="tab-mode-synth" class="mode-tab" type="button">Analog Synth &amp; Mixer (ABC)</button>
+        </div>
+
+        <!-- Panel 1: Real Recording (YouTube, Local BSS 2024 MP3, or Stacked Custom Set) -->
+        <div id="panel-main" class="mode-panel active">
+          <div id="yt-player-wrap" class="yt-player-wrap hidden">
+            <div class="yt-video-box">
+              <div id="yt-player"></div>
+            </div>
+          </div>
+
+          <div id="local-player-wrap" class="cc-player-box hidden">
+            <div class="cc-now-playing" id="local-now-playing">Ready</div>
+            <audio id="local-audio" controls style="width: 100%;"></audio>
+          </div>
+
+          <!-- Stacked Players for Custom Sets -->
+          <div id="custom-set-players" class="custom-set-players hidden"></div>
+
+          <!-- Shared Speed & Auto / Manual Loops -->
+          <div class="yt-practice-controls" style="margin-top: 0.85rem;">
+            <div class="yt-speed-row">
+              <span class="control-label">Pace &amp; Pitch-Preserved Speed: <strong id="main-pace-label" class="mono-status">Steady Session (1.0×)</strong></span>
+              <div class="speed-buttons" id="main-speed-buttons">
+                <button class="speed-btn" data-rate="0.5" type="button">0.5×</button>
+                <button class="speed-btn" data-rate="0.65" type="button">0.65×</button>
+                <button class="speed-btn" data-rate="0.75" type="button">0.75×</button>
+                <button class="speed-btn" data-rate="0.85" type="button">0.85×</button>
+                <button class="speed-btn active" data-rate="1" type="button">1.0×</button>
+                <button class="speed-btn" data-rate="1.15" type="button">1.15×</button>
+              </div>
+            </div>
+
+            <div class="yt-loop-row">
+              <span class="control-label">Quick Section Loops:</span>
+              <div id="auto-loop-buttons" class="auto-loop-buttons"></div>
+            </div>
+
+            <div class="yt-loop-row" id="manual-ab-row">
+              <span class="control-label">Manual A–B Loop:</span>
+              <button id="btn-set-a" class="btn btn-small" type="button">Set A (<span id="val-a">--:--.--</span>)</button>
+              <button id="btn-set-b" class="btn btn-small" type="button">Set B (<span id="val-b">--:--.--</span>)</button>
+              <button id="btn-toggle-loop" class="btn btn-small btn-loop-off" type="button">Loop: OFF</button>
+              <button id="btn-clear-loop" class="btn btn-small" type="button">Reset</button>
+            </div>
+
+            <!-- Custom Segment Markers & Repeat Sequence -->
+            <div class="segments-box" id="segments-box">
+              <div class="segments-header">
+                <span class="control-label" style="margin: 0;">Segment Markers &amp; Sequence (mm:ss.cc):</span>
+                <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
+                  <button id="btn-add-segment" class="btn btn-small" type="button">+ Add Segment</button>
+                  <button id="btn-save-private" class="btn btn-small" type="button">Save Private</button>
+                  <button id="btn-save-public" class="btn btn-small" type="button">Save Public (Team)</button>
+                  <button id="btn-play-sequence" class="btn btn-primary btn-small" type="button">Play Sequence</button>
+                  <button id="btn-stop-sequence" class="btn btn-small hidden" type="button">Stop Sequence</button>
+                </div>
+              </div>
+              <p id="sequence-status" class="audio-status" style="margin: 0.25rem 0 0.5rem 0;"></p>
+              <div id="segments-list" class="segments-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel 2: Analog Synth & Mixer (ABC) -->
+        <div id="panel-synth" class="mode-panel">
+          <div class="control-row">
+            <div class="control-item">
+              <label for="synth-tune-select">Tune in Set</label>
+              <select id="synth-tune-select"></select>
+            </div>
+
+            <div class="control-item">
+              <label for="synth-instrument">Melody (Fiddle / Whistle)</label>
+              <select id="synth-instrument">
+                <option value="73">Irish Flute / Tin Whistle</option>
+                <option value="40">Fiddle</option>
+                <option value="46">Irish Harp</option>
+                <option value="21">Accordion / Concertina</option>
+              </select>
+            </div>
+
+            <div class="control-item">
+              <label for="synth-accomp">Backing Guitar (DADGAD / Harp)</label>
+              <select id="synth-accomp">
+                <option value="mute">Muted (Off)</option>
+                <option value="24">Acoustic Guitar (Nylon)</option>
+                <option value="25">Steel Guitar</option>
+                <option value="46">Irish Harp</option>
+                <option value="0">Piano</option>
+              </select>
+            </div>
+
+            <div class="control-item">
+              <label class="analog-switch">
+                <input id="synth-bodhran" type="checkbox" />
+                <span>Bodhrán (Frame Drum)</span>
+              </label>
+            </div>
+
+            <div class="control-item tempo-control">
+              <label for="tempo-slider">
+                Pace: <strong id="tempo-percent">100 %</strong>
+                <span id="tempo-bpm" class="muted"></span>
+              </label>
+              <div class="tempo-inputs">
+                <input id="tempo-slider" type="range" min="50" max="130" step="5" value="100" />
+                <button id="btn-reset-tempo" class="btn btn-small" type="button">100 %</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="audio-controls" class="abcjs-audio-wrapper"></div>
+          <p id="audio-status" class="audio-status"></p>
+        </div>
+      </section>
+
+      <!-- Sheet Music for ALL tunes in the set -->
+      <section class="sheet-panel" id="sheet-panel">
+        <div class="chords-header" style="margin-bottom: 0.75rem;">
+          <h3 style="margin: 0; font-size: 1.05rem;">Printed Notation &amp; Bars</h3>
+          <button id="btn-open-session-search" class="btn btn-small" type="button">+ Search &amp; Attach from The Session</button>
+        </div>
+        <div id="papers-container"></div>
+      </section>
+
+      <!-- Accompaniment Chords -->
+      <section class="chords-panel">
+        <div class="chords-header">
+          <div>
+            <h3>Accompaniment Chords</h3>
+            <p id="chords-source-note" class="chords-source-note"></p>
+          </div>
+          <div class="tuning-tabs" role="tablist" aria-label="Accompaniment tuning">
+            <button class="tab-btn active" data-tuning="dadgad" type="button">Guitar DADGAD</button>
+            <button class="tab-btn" data-tuning="gdad" type="button">Bouzouki GDAD</button>
+            <button class="tab-btn" data-tuning="standard" type="button">Guitar Standard</button>
+          </div>
+        </div>
+        <div id="chord-diagrams" class="chord-diagrams"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal: Custom Set Builder -->
+  <dialog id="set-builder-modal" class="modal">
+    <form method="dialog" class="modal-card">
+      <div class="modal-header">
+        <h3>Set Builder (Chain Tunes)</h3>
+        <button class="btn-close" value="cancel" aria-label="Close">x</button>
+      </div>
+      <p class="modal-hint">
+        Combine any tunes into a traditional Irish practice set, set repeats, and save either privately or publicly for the team.
+      </p>
+      <div class="filter-row">
+        <div class="filter-group">
+          <label for="custom-set-name">Set Name</label>
+          <input id="custom-set-name" type="text" placeholder="e.g. My D-G Reel Set" />
+        </div>
+        <div class="filter-group">
+          <label for="custom-set-visibility">Visibility</label>
+          <select id="custom-set-visibility">
+            <option value="private">Private (Only Me)</option>
+            <option value="public">Public (Share with Team)</option>
+          </select>
+        </div>
+      </div>
+      <div class="builder-controls-row">
+        <div class="filter-group" style="margin-bottom: 0;">
+          <label for="builder-track-select">Pick Track / Tune</label>
+          <select id="builder-track-select"></select>
+        </div>
+        <div class="filter-group" style="margin-bottom: 0;">
+          <label for="builder-track-repeats">Repeats</label>
+          <div style="display: flex; gap: 0.4rem; align-items: center;">
+            <input id="builder-track-repeats" type="number" min="1" max="10" value="3" style="width: 64px;" />
+            <button id="btn-builder-add" class="btn btn-primary" type="button" style="white-space: nowrap;">+ Add</button>
+          </div>
+        </div>
+      </div>
+      <div id="builder-queue" class="builder-queue"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" value="cancel">Cancel</button>
+        <button id="btn-builder-save" class="btn btn-primary" type="button">Save &amp; Open Set</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal: Add / Edit Track -->
+  <dialog id="track-editor-modal" class="modal">
+    <form method="dialog" class="modal-card">
+      <div class="modal-header">
+        <h3 id="track-editor-title">Add New Track</h3>
+        <button class="btn-close" value="cancel" aria-label="Close">x</button>
+      </div>
+      <div class="filter-row">
+        <div class="filter-group">
+          <label for="te-title">Track / Set Title</label>
+          <input id="te-title" type="text" placeholder="e.g. The Silver Spear / Father Kelly's" />
+        </div>
+        <div class="filter-group">
+          <label for="te-visibility">Save Visibility</label>
+          <select id="te-visibility">
+            <option value="private">Private (Only Me)</option>
+            <option value="public">Public (Share with Team)</option>
+          </select>
+        </div>
+      </div>
+      <div class="filter-row">
+        <div class="filter-group">
+          <label for="te-rhythm">Rhythm</label>
+          <select id="te-rhythm">
+            <option value="Reel">Reel</option>
+            <option value="Jig">Jig</option>
+            <option value="Slip Jig">Slip Jig</option>
+            <option value="Hornpipe">Hornpipe</option>
+            <option value="Polka">Polka</option>
+            <option value="Slide">Slide</option>
+            <option value="Waltz">Waltz</option>
+            <option value="March">March</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="te-yt">YouTube URL or Video ID</label>
+          <input id="te-yt" type="text" placeholder="https://youtu.be/... (optional)" />
+        </div>
+      </div>
+      <div class="filter-group">
+        <label for="te-abc">ABC Sheet Music (optional — separate multiple tunes with blank line &amp; X:2)</label>
+        <textarea id="te-abc" rows="6" placeholder="X: 1&#10;T: Tune Name&#10;M: 4/4&#10;L: 1/8&#10;K: Dmaj&#10;..."></textarea>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" value="cancel">Cancel</button>
+        <button id="btn-te-save" class="btn btn-primary" type="button">Save Changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal: Simple Team Sync -->
+  <dialog id="sync-modal" class="modal">
+    <form method="dialog" class="modal-card">
+      <div class="modal-header">
+        <h3>Team Sync (Public Curation)</h3>
+        <button class="btn-close" value="cancel" aria-label="Close">x</button>
+      </div>
+      <p class="modal-hint">
+        Only changes marked <strong>Public (Team)</strong> are synced to the shared cloud URL. Your <strong>Private</strong> edits, sets, and markers stay strictly in your own browser.
+      </p>
+      <div class="filter-group">
+        <label for="cloud-sync-url">Shared Cloud Sync URL (Google Apps Script or Firebase .json)</label>
+        <input id="cloud-sync-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+      </div>
+      <div style="display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.85rem; flex-wrap: wrap;">
+        <button id="btn-cloud-save" class="btn btn-primary" type="button">Save &amp; Sync Public</button>
+        <button id="btn-cloud-pull" class="btn btn-secondary" type="button">Pull Latest Public</button>
+        <span id="gh-sync-status" class="muted" style="font-size: 0.82rem;"></span>
+      </div>
+      <div class="filter-group">
+        <label for="curation-json-box">Public Curation Backup JSON</label>
+        <textarea id="curation-json-box" rows="6"></textarea>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" value="cancel">Close</button>
+        <button id="btn-import-curation" class="btn btn-primary" type="button">Import Public JSON</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal: Manual Search & Attach from The Session -->
+  <dialog id="session-search-modal" class="modal">
+    <form method="dialog" class="modal-card">
+      <div class="modal-header">
+        <h3>Search &amp; Attach from The Session</h3>
+        <button class="btn-close" value="cancel" aria-label="Close">x</button>
+      </div>
+      <p class="modal-hint">
+        Search thesession.org directly and attach missing sheet music to the current track or set.
+      </p>
+      <div class="filter-row">
+        <div class="filter-group">
+          <label for="session-search-input">Tune Name</label>
+          <input id="session-search-input" type="search" placeholder="e.g. The Maid Behind the Bar…" />
+        </div>
+        <div class="filter-group">
+          <label for="session-attach-visibility">Save Visibility</label>
+          <select id="session-attach-visibility">
+            <option value="private">Private (Only Me)</option>
+            <option value="public">Public (Share with Team)</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-bottom: 0.75rem;">
+        <button id="btn-session-search-go" class="btn btn-primary" type="button">Search The Session</button>
+      </div>
+      <p id="session-search-status" class="audio-status"></p>
+      <div id="session-search-results" class="builder-queue" style="max-height: 280px;"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" value="cancel">Close</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal: Create New Tunebook / Folder -->
+  <dialog id="folder-modal" class="modal">
+    <form method="dialog" class="modal-card">
+      <div class="modal-header">
+        <h3>Create Tunebook / Folder</h3>
+        <button class="btn-close" value="cancel" aria-label="Close">x</button>
+      </div>
+      <p class="modal-hint">
+        Create a custom tunebook folder to organize your favorite tunes and sets. Public tunebooks are visible to the whole team.
+      </p>
+      <div class="filter-row">
+        <div class="filter-group">
+          <label for="new-folder-name">Tunebook Name</label>
+          <input id="new-folder-name" type="text" placeholder="e.g. Honza's Pub Setlist" />
+        </div>
+        <div class="filter-group">
+          <label for="new-folder-visibility">Visibility</label>
+          <select id="new-folder-visibility">
+            <option value="public">Public (Visible to Team)</option>
+            <option value="private">Private (Only Me)</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" value="cancel">Cancel</button>
+        <button id="btn-create-folder" class="btn btn-primary" type="button">Create Tunebook</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/abcjs@6.4.4/dist/abcjs-basic-min.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
