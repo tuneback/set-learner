@@ -376,10 +376,12 @@ function getSegmentsForItem(item) {
       });
     });
   } else {
-    defaults.push(
-      { label: "Part A", start: 0, end: Math.min(16, Math.round(dur / 2)), repeats: 2 },
-      { label: "Part B", start: Math.min(16, Math.round(dur / 2)), end: Math.min(32, dur), repeats: 2 }
-    );
+    defaults.push({
+      label: `Tune 1: ${tunes[0]?.title || item.title}`,
+      start: 0,
+      end: dur,
+      repeats: 3
+    });
   }
   return defaults;
 }
@@ -426,7 +428,10 @@ function renderSegmentsEditor() {
         <span>×</span>
         <input type="number" class="seg-rep-input" min="0" max="20" value="${seg.repeats}" title="Repeats in sequence" />
       </div>
-      <div style="display: flex; gap: 0.25rem;">
+      <div style="display: flex; gap: 0.25rem; flex-wrap: wrap;">
+        <button type="button" class="btn btn-small btn-move-up" title="Move Up" ${idx === 0 ? "disabled" : ""}>Up</button>
+        <button type="button" class="btn btn-small btn-move-down" title="Move Down" ${idx === segs.length - 1 ? "disabled" : ""}>Down</button>
+        <button type="button" class="btn btn-small btn-insert-below" title="Insert Segment Below">+ Below</button>
         <button type="button" class="btn btn-small btn-loop-seg" title="Loop this segment">Loop</button>
         <button type="button" class="btn btn-small btn-del-seg" title="Remove segment">Del</button>
       </div>
@@ -479,6 +484,37 @@ function renderSegmentsEditor() {
     row.querySelector(".btn-loop-seg").addEventListener("click", () => {
       sync(false);
       activateAutoLoop(segs[idx].start, segs[idx].end);
+    });
+
+    row.querySelector(".btn-move-up").addEventListener("click", () => {
+      if (idx === 0) return;
+      [segs[idx - 1], segs[idx]] = [segs[idx], segs[idx - 1]];
+      saveSegmentsForActive(segs);
+      renderSegmentsEditor();
+      renderAutoLoopButtons(activeItem);
+    });
+
+    row.querySelector(".btn-move-down").addEventListener("click", () => {
+      if (idx >= segs.length - 1) return;
+      [segs[idx], segs[idx + 1]] = [segs[idx + 1], segs[idx]];
+      saveSegmentsForActive(segs);
+      renderSegmentsEditor();
+      renderAutoLoopButtons(activeItem);
+    });
+
+    row.querySelector(".btn-insert-below").addEventListener("click", () => {
+      const refStart = segs[idx].start;
+      const refEnd = segs[idx].end;
+      const mid = Number(((refStart + refEnd) / 2).toFixed(2));
+      segs.splice(idx + 1, 0, {
+        label: `Section after ${segs[idx].label}`,
+        start: mid,
+        end: refEnd,
+        repeats: 2
+      });
+      saveSegmentsForActive(segs);
+      renderSegmentsEditor();
+      renderAutoLoopButtons(activeItem);
     });
 
     row.querySelector(".btn-del-seg").addEventListener("click", () => {
@@ -962,29 +998,7 @@ function renderList() {
 
 function renderAutoLoopButtons(item) {
   autoLoopButtonsEl.innerHTML = "";
-  const dur = getActiveDuration();
   const segs = getSegmentsForItem(item);
-
-  const hasPartA = segs.some(s => /^part a$/i.test(s.label.trim()));
-  const hasPartB = segs.some(s => /^part b$/i.test(s.label.trim()));
-
-  if (!hasPartA) {
-    const btnPartA = document.createElement("button");
-    btnPartA.className = "btn btn-small";
-    btnPartA.type = "button";
-    btnPartA.textContent = "Loop Part A (0:00.00–0:16.00)";
-    btnPartA.addEventListener("click", () => activateAutoLoop(0, Math.min(16, dur / 2)));
-    autoLoopButtonsEl.appendChild(btnPartA);
-  }
-
-  if (!hasPartB) {
-    const btnPartB = document.createElement("button");
-    btnPartB.className = "btn btn-small";
-    btnPartB.type = "button";
-    btnPartB.textContent = "Loop Part B (0:16.00–0:32.00)";
-    btnPartB.addEventListener("click", () => activateAutoLoop(Math.min(16, dur / 2), Math.min(32, dur)));
-    autoLoopButtonsEl.appendChild(btnPartB);
-  }
 
   if (item.sourceType !== "custom-set") {
     segs.forEach(seg => {
