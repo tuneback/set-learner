@@ -36,6 +36,52 @@ const MODE_LABELS = {
   Gmixolydian: "G mixolydian", Emixolydian: "E mixolydian"
 };
 
+const SHARP_ORDER = ["F#", "C#", "G#", "D#", "A#", "E#", "B#"];
+const FLAT_ORDER = ["Bb", "Eb", "Ab", "Db", "Gb", "Cb", "Fb"];
+const MAJOR_FIFTHS = {
+  Cb: -7, Gb: -6, Db: -5, Ab: -4, Eb: -3, Bb: -2, F: -1,
+  C: 0, G: 1, D: 2, A: 3, E: 4, B: 5, "F#": 6, "C#": 7
+};
+const MODE_OFFSETS = {
+  lydian: 1, major: 0, maj: 0, mixolydian: -1, mix: -1,
+  dorian: -2, dor: -2, minor: -3, min: -3, aeolian: -3,
+  phrygian: -4, locrian: -5
+};
+
+function getKeyAccidentals(modeStr) {
+  const m = (modeStr || "Dmajor").trim();
+  const match = m.match(/^([A-G][#b]?)(.*)$/i);
+  if (!match) return [];
+  const tonic = match[1].charAt(0).toUpperCase() + match[1].slice(1);
+  const modeName = (match[2] || "major").toLowerCase().trim();
+  const baseFifths = MAJOR_FIFTHS[tonic];
+  if (baseFifths === undefined) return [];
+  const offset = MODE_OFFSETS[modeName] ?? 0;
+  const fifths = baseFifths + offset;
+  if (fifths > 0) return SHARP_ORDER.slice(0, Math.min(7, fifths));
+  if (fifths < 0) return FLAT_ORDER.slice(0, Math.min(7, -fifths));
+  return [];
+}
+
+function formatHarpAccidentals(acc) {
+  return acc.length ? acc.join(", ") : "Natural (no #/b)";
+}
+
+function getHarpChangeText(prevAcc, currAcc) {
+  const changes = [];
+  prevAcc.forEach(a => {
+    if (!currAcc.includes(a)) {
+      changes.push(`${a} → ${a[0]}♮`);
+    }
+  });
+  currAcc.forEach(a => {
+    if (!prevAcc.includes(a)) {
+      changes.push(`${a[0]}♮ → ${a}`);
+    }
+  });
+  return changes.length ? changes.join(", ") : "";
+}
+
 const MODE_CHORDS = {
   Dmajor: ["D", "G", "A", "Bm", "Em"],
   Gmajor: ["G", "C", "D", "Em", "Am"],
@@ -1210,12 +1256,19 @@ function renderSheetMusicForSet(item) {
     const block = document.createElement("div");
     block.className = "set-tune-block";
     const keyLabel = MODE_LABELS[t.mode] || t.mode;
+    const acc = getKeyAccidentals(t.mode);
+    const harpLabel = formatHarpAccidentals(acc);
+    const prevAcc = idx > 0 ? getKeyAccidentals(tunes[idx - 1].mode) : null;
+    const changeText = prevAcc ? getHarpChangeText(prevAcc, acc) : "";
+
     block.innerHTML = `
       <div class="set-tune-header">
         <span class="set-tune-title">${tunes.length > 1 ? `Tune ${idx + 1}: ` : ""}${t.title}</span>
         <div class="badges">
           <span class="badge">${t.rhythm || item.rhythm}</span>
           <span class="badge secondary">${keyLabel}</span>
+          <span class="badge secondary" title="Harp key signature">Harp: ${harpLabel}</span>
+          ${changeText ? `<span class="badge private-stamp" title="Harp lever change from previous tune">Change: ${changeText}</span>` : ""}
           <a href="https://thesession.org/tunes/${t.tuneId}" target="_blank" rel="noopener" class="ext-link">The Session ↗</a>
         </div>
       </div>
