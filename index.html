@@ -59,7 +59,16 @@
   </header>
 
   <div class="layout">
-    <aside class="sidebar">
+    <!-- Mobile Collapsible Tune Bar -->
+    <div id="mobile-tune-bar" class="mobile-tune-bar">
+      <div class="mobile-tune-info">
+        <span class="mono-status" style="font-size: 0.7rem;">CURRENT TUNE</span>
+        <strong id="mobile-current-title">Select a track</strong>
+      </div>
+      <button id="btn-toggle-drawer" class="btn btn-primary btn-small" type="button">Browse Tunes</button>
+    </div>
+
+    <aside id="sidebar" class="sidebar">
       <div class="filter-group">
         <label for="search-input">Search track or tune</label>
         <input id="search-input" type="search" placeholder="e.g. Bucks of Oranmore, Kesh…" />
@@ -158,6 +167,30 @@
               <button id="btn-clear-loop" class="btn btn-small" type="button">Reset</button>
             </div>
 
+            <!-- Standalone Rhythm Metronome -->
+            <div class="metronome-box">
+              <div class="metronome-row">
+                <span class="control-label" style="margin: 0;">Rhythm Metronome:</span>
+                <select id="met-rhythm" class="btn btn-small" style="padding: 0.25rem 0.45rem;">
+                  <option value="reel">4/4 Reel (1 &amp; 3)</option>
+                  <option value="jig">6/8 Jig (1 &amp; 4)</option>
+                  <option value="slipjig">9/8 Slip Jig (1, 4, 7)</option>
+                  <option value="polka">2/4 Polka (1 &amp; 2)</option>
+                </select>
+                <div class="met-bpm-controls">
+                  <button id="btn-met-minus" class="btn btn-small" type="button">-5</button>
+                  <input id="met-bpm-slider" type="range" min="50" max="160" step="1" value="105" />
+                  <button id="btn-met-plus" class="btn btn-small" type="button">+5</button>
+                  <strong id="met-bpm-display" class="mono-status" style="min-width: 110px;">105 BPM</strong>
+                </div>
+                <label class="analog-switch" style="padding: 0.24rem 0.55rem; font-size: 0.78rem !important;">
+                  <input id="count-in-toggle" type="checkbox" />
+                  <span>Count-in (1 bar)</span>
+                </label>
+                <button id="btn-met-toggle" class="btn btn-secondary btn-small" type="button">Start Metronome</button>
+              </div>
+            </div>
+
             <!-- Custom Segment Markers & Repeat Sequence -->
             <div class="segments-box" id="segments-box">
               <div class="segments-header">
@@ -238,22 +271,44 @@
         <div id="papers-container"></div>
       </section>
 
-      <!-- Accompaniment Chords -->
+      <!-- Accompaniment Chords, Capo, Bar Grid & DADGAD Cheatsheet -->
       <section class="chords-panel">
         <div class="chords-header">
           <div>
-            <h3>Accompaniment Chords</h3>
+            <h3>Accompaniment Chords &amp; Bar Grid</h3>
             <p id="chords-source-note" class="chords-source-note"></p>
           </div>
           <div class="tuning-tabs" role="tablist" aria-label="Accompaniment tuning">
+            <select id="capo-select" class="btn btn-small" aria-label="Capo">
+              <option value="0">Capo 0 (Open)</option>
+              <option value="2">Capo 2</option>
+              <option value="4">Capo 4</option>
+              <option value="5">Capo 5</option>
+              <option value="7">Capo 7</option>
+            </select>
             <button class="tab-btn active" data-tuning="dadgad" type="button">Guitar DADGAD</button>
             <button class="tab-btn" data-tuning="gdad" type="button">Bouzouki GDAD</button>
             <button class="tab-btn" data-tuning="standard" type="button">Guitar Standard</button>
+            <button id="btn-open-dadgad-cheatsheet" class="btn btn-secondary btn-small" type="button">DADGAD Cheatsheet</button>
           </div>
         </div>
+
+        <!-- Editable Bar-by-Bar Chord Grid (Part A & Part B) -->
+        <div id="chord-grid-container" class="chord-grid-container"></div>
+
         <div id="chord-diagrams" class="chord-diagrams"></div>
       </section>
     </main>
+  </div>
+
+  <!-- Mobile Sticky Mini-Transport -->
+  <div id="mobile-sticky-transport" class="mobile-sticky-transport">
+    <span id="mobile-pace-badge" class="mono-status">1.0×</span>
+    <div style="display: flex; gap: 0.4rem;">
+      <button id="btn-mobile-play-seq" class="btn btn-primary btn-small" type="button">Play Sequence</button>
+      <button id="btn-mobile-stop-seq" class="btn btn-small hidden" type="button">Stop</button>
+      <button id="btn-mobile-met" class="btn btn-secondary btn-small" type="button">Metronome</button>
+    </div>
   </div>
 
   <!-- Modal: Custom Set Builder -->
@@ -441,6 +496,23 @@
       <div class="modal-actions">
         <button class="btn btn-secondary" value="cancel">Cancel</button>
         <button id="btn-create-folder" class="btn btn-primary" type="button">Create Tunebook</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal: DADGAD Cheatsheet -->
+  <dialog id="dadgad-cheatsheet-modal" class="modal" style="max-width: 860px;">
+    <form method="dialog" class="modal-card">
+      <div class="modal-header">
+        <h3>Irish Guitar DADGAD Chord Cheatsheet</h3>
+        <button class="btn-close" value="cancel" aria-label="Close">x</button>
+      </div>
+      <p class="modal-hint">
+        Essential open-string drone shapes, walking bass inversions (D/F#, D/C#, A/C#), and modal chords for Irish accompaniment.
+      </p>
+      <div id="dadgad-cheatsheet-body" class="cheatsheet-body"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" value="cancel">Close</button>
       </div>
     </form>
   </dialog>

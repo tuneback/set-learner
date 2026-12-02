@@ -1,16 +1,18 @@
-import { renderChordSvg } from "./data/chords.js";
+import { renderChordSvg, TUNINGS, transposeChordName } from "./data/chords.js";
 
 const SEGMENTS_STORAGE_KEY = "irish_sesnovka_segments_v1";
 const CUSTOM_SETS_KEY = "irish_sesnovka_custom_sets_v1";
 const ADDED_TRACKS_KEY = "irish_sesnovka_added_tracks_v1";
 const EDITED_TRACKS_KEY = "irish_sesnovka_edited_tracks_v1";
 const PUBLIC_FOLDERS_KEY = "irish_sesnovka_pub_folders_v1";
+const PUBLIC_CHORD_GRIDS_KEY = "irish_sesnovka_pub_grids_v1";
 
 const PRIVATE_SEGMENTS_KEY = "irish_sesnovka_priv_segments_v1";
 const PRIVATE_CUSTOM_SETS_KEY = "irish_sesnovka_priv_custom_sets_v1";
 const PRIVATE_ADDED_TRACKS_KEY = "irish_sesnovka_priv_added_tracks_v1";
 const PRIVATE_EDITED_TRACKS_KEY = "irish_sesnovka_priv_edited_tracks_v1";
 const PRIVATE_FOLDERS_KEY = "irish_sesnovka_priv_folders_v1";
+const PRIVATE_CHORD_GRIDS_KEY = "irish_sesnovka_priv_grids_v1";
 
 const CLOUD_URL_KEY = "irish_sesnovka_cloud_url_v1";
 const THEME_STORAGE_KEY = "irish_sesnovka_theme_v1";
@@ -63,12 +65,16 @@ let savedCustomSets = loadJson(CUSTOM_SETS_KEY, []);
 let savedAddedTracks = loadJson(ADDED_TRACKS_KEY, []);
 let savedEditedTracks = loadJson(EDITED_TRACKS_KEY, {});
 let savedFolders = loadJson(PUBLIC_FOLDERS_KEY, []);
+let savedChordGrids = loadJson(PUBLIC_CHORD_GRIDS_KEY, {});
 
 let privateSegmentsMap = loadJson(PRIVATE_SEGMENTS_KEY, {});
 let privateCustomSets = loadJson(PRIVATE_CUSTOM_SETS_KEY, []);
 let privateAddedTracks = loadJson(PRIVATE_ADDED_TRACKS_KEY, []);
 let privateEditedTracks = loadJson(PRIVATE_EDITED_TRACKS_KEY, {});
 let privateFolders = loadJson(PRIVATE_FOLDERS_KEY, []);
+let privateChordGrids = loadJson(PRIVATE_CHORD_GRIDS_KEY, {});
+
+let currentCapo = 0;
 
 let cloudSyncUrl = localStorage.getItem(CLOUD_URL_KEY) || DEFAULT_CLOUD_SYNC_URL;
 
@@ -173,8 +179,32 @@ const audioStatusEl = document.getElementById("audio-status");
 
 const papersContainer = document.getElementById("papers-container");
 const chordsSourceNoteEl = document.getElementById("chords-source-note");
+const chordGridContainer = document.getElementById("chord-grid-container");
+const capoSelect = document.getElementById("capo-select");
 const chordDiagramsEl = document.getElementById("chord-diagrams");
 const tuningTabBtns = document.querySelectorAll(".tab-btn");
+
+// Mobile Drawer & Sticky Transport DOM
+const sidebarEl = document.getElementById("sidebar");
+const btnToggleDrawer = document.getElementById("btn-toggle-drawer");
+const mobileCurrentTitle = document.getElementById("mobile-current-title");
+const mobilePaceBadge = document.getElementById("mobile-pace-badge");
+const btnMobilePlaySeq = document.getElementById("btn-mobile-play-seq");
+const btnMobileStopSeq = document.getElementById("btn-mobile-stop-seq");
+const btnMobileMet = document.getElementById("btn-mobile-met");
+
+// Metronome & Count-in DOM
+const countInToggle = document.getElementById("count-in-toggle");
+const metRhythmEl = document.getElementById("met-rhythm");
+const metBpmSlider = document.getElementById("met-bpm-slider");
+const btnMetMinus = document.getElementById("btn-met-minus");
+const btnMetPlus = document.getElementById("btn-met-plus");
+const metBpmDisplay = document.getElementById("met-bpm-display");
+const btnMetToggle = document.getElementById("btn-met-toggle");
+
+// DADGAD Cheatsheet DOM
+const dadgadCheatsheetModal = document.getElementById("dadgad-cheatsheet-modal");
+const dadgadCheatsheetBody = document.getElementById("dadgad-cheatsheet-body");
 
 // Custom Set Builder DOM
 const setBuilderModal = document.getElementById("set-builder-modal");
@@ -276,6 +306,7 @@ function startWatcher() {
           const nextCtrl = customSetControllers[nextEntry.stepIdx];
           if (nextCtrl) {
             customSetControllers.forEach((c, i) => c.cardEl.classList.toggle("active-step", i === nextEntry.stepIdx));
+            nextCtrl.setRate(nextCtrl.step.rate || 1.0);
             nextCtrl.seekTo(nextCtrl.step.start || 0);
             nextCtrl.play();
           }
@@ -584,6 +615,8 @@ function updateSequenceUI() {
     sequenceStatusEl.textContent = "";
     btnPlaySequence.classList.remove("hidden");
     btnStopSequence.classList.add("hidden");
+    btnMobilePlaySeq.classList.remove("hidden");
+    btnMobileStopSeq.classList.add("hidden");
     renderSegmentsEditor();
     return;
   }
@@ -592,6 +625,8 @@ function updateSequenceUI() {
   sequenceStatusEl.textContent = `Sequence: "${cur.seg.label}" (rep ${cur.repNum}/${cur.totalReps}) → next: "${next.seg.label}"`;
   btnPlaySequence.classList.add("hidden");
   btnStopSequence.classList.remove("hidden");
+  btnMobilePlaySeq.classList.add("hidden");
+  btnMobileStopSeq.classList.remove("hidden");
   renderSegmentsEditor();
 }
 
@@ -606,10 +641,14 @@ function stopSequence() {
     c.pause();
     c.cardEl.classList.remove("active-step");
   });
+  btnPlaySequence.classList.remove("hidden");
+  btnStopSequence.classList.add("hidden");
+  btnMobilePlaySeq.classList.remove("hidden");
+  btnMobileStopSeq.classList.add("hidden");
   updateSequenceUI();
 }
 
-btnPlaySequence.addEventListener("click", () => {
+btnPlaySequence.addEventListener("click", async () => {
   if (!activeItem) return;
 
   if (activeItem.sourceType === "custom-set") {
@@ -624,16 +663,20 @@ btnPlaySequence.addEventListener("click", () => {
       alert("Set at least 1 repeat on a track in your custom set.");
       return;
     }
+    await runCountInIfEnabled();
     customSetControllers.forEach(c => { c.loopActive = false; c.pause(); });
     customSetSeqQueue = q;
     customSetSeqPos = 0;
     customSetSeqActive = true;
     const first = customSetControllers[q[0].stepIdx];
     first.cardEl.classList.add("active-step");
+    first.setRate(first.step.rate || 1.0);
     first.seekTo(first.step.start || 0);
     first.play();
     btnPlaySequence.classList.add("hidden");
     btnStopSequence.classList.remove("hidden");
+    btnMobilePlaySeq.classList.add("hidden");
+    btnMobileStopSeq.classList.remove("hidden");
     sequenceStatusEl.textContent = `Playing Custom Set Sequence (${q.length} total parts)...`;
     startWatcher();
     return;
@@ -652,6 +695,7 @@ btnPlaySequence.addEventListener("click", () => {
     alert("Add at least one segment with End > Start and Repeats > 0.");
     return;
   }
+  await runCountInIfEnabled();
   loopEnabled = false;
   updateLoopUI();
   seqQueue = queue;
@@ -764,6 +808,7 @@ function renderCustomSetPlayers(item) {
   steps.forEach((step, idx) => {
     if (typeof step.start !== "number") step.start = 0;
     if (typeof step.end !== "number") step.end = 32;
+    if (typeof step.rate !== "number") step.rate = 1.0;
 
     const card = document.createElement("div");
     card.className = "custom-set-player-card";
@@ -787,6 +832,10 @@ function renderCustomSetPlayers(item) {
         <div class="seg-time-group">
           <span>×</span>
           <input type="number" class="seg-rep-input step-rep" min="0" max="20" value="${step.repeats || 3}" />
+        </div>
+        <div class="seg-time-group">
+          <span>Speed:</span>
+          <input type="number" class="seg-rep-input step-rate" min="0.5" max="1.25" step="0.05" value="${step.rate.toFixed(2)}" title="Match tempo across set" />
         </div>
         <button type="button" class="btn btn-small step-loop-btn">Loop: OFF</button>
       </div>
@@ -847,18 +896,23 @@ function renderCustomSetPlayers(item) {
     const startIn = card.querySelector(".step-start");
     const endIn = card.querySelector(".step-end");
     const repIn = card.querySelector(".step-rep");
+    const rateIn = card.querySelector(".step-rate");
     const loopBtn = card.querySelector(".step-loop-btn");
 
     const syncStep = () => {
       step.start = parseTimeStr(startIn.value);
       step.end = parseTimeStr(endIn.value);
       step.repeats = Math.max(0, Number(repIn.value) || 0);
+      step.rate = Math.min(1.25, Math.max(0.5, Number(rateIn.value) || 1.0));
+      ctrl.setRate(step.rate);
+      saveJson(PRIVATE_CUSTOM_SETS_KEY, privateCustomSets);
       saveJson(CUSTOM_SETS_KEY, savedCustomSets);
     };
 
     startIn.addEventListener("change", syncStep);
     endIn.addEventListener("change", syncStep);
     repIn.addEventListener("change", syncStep);
+    rateIn.addEventListener("change", syncStep);
 
     card.querySelector(".step-now-start").addEventListener("click", () => {
       const t = Number(ctrl.getTime().toFixed(2));
@@ -1023,12 +1077,105 @@ function extractChordsFromAbc(abcText) {
   return unique;
 }
 
+function getChordGridForTune(itemId, tuneIdx, tune) {
+  const key = `${itemId}__${tuneIdx}`;
+  if (privateChordGrids[key]) return privateChordGrids[key];
+  if (savedChordGrids[key]) return savedChordGrids[key];
+
+  const palette = MODE_CHORDS[tune.mode] || ["D", "G", "A", "Em"];
+  const root = palette[0] || "D";
+  const sub = palette[1] || "G";
+  const dom = palette[2] || "A";
+  return {
+    partA: [root, "%", sub, dom, root, "%", sub, root],
+    partB: [sub, "%", root, dom, sub, "%", dom, root]
+  };
+}
+
+function renderChordGrid(item) {
+  chordGridContainer.innerHTML = "";
+  const tunes = item.tunes || [];
+  if (!tunes.length) return;
+
+  tunes.forEach((t, idx) => {
+    const grid = getChordGridForTune(item.id, idx, t);
+    const card = document.createElement("div");
+    card.className = "chord-grid-tune";
+    const keyLabel = MODE_LABELS[t.mode] || t.mode;
+
+    const buildRow = (partKey, bars) =>
+      bars.map((ch, bIdx) => {
+        const shape = currentCapo ? transposeChordName(ch, -currentCapo) : ch;
+        const placeholder = currentCapo ? `${ch} (${shape})` : ch;
+        return `<input type="text" class="chord-bar-cell" data-part="${partKey}" data-bar="${bIdx}" value="${ch}" title="${placeholder}" />`;
+      }).join("");
+
+    card.innerHTML = `
+      <div class="chord-grid-tune-header">
+        <strong>${tunes.length > 1 ? `Tune ${idx + 1}: ` : ""}${t.title} <span class="muted">(${keyLabel}${currentCapo ? ` • Capo ${currentCapo}` : ""})</span></strong>
+        <div style="display: flex; gap: 0.35rem;">
+          <button type="button" class="btn btn-small btn-grid-priv">Save Private</button>
+          <button type="button" class="btn btn-small btn-grid-pub">Save Public</button>
+        </div>
+      </div>
+      <div class="chord-grid-part-label">Part A (8 bars)</div>
+      <div class="chord-bar-row">${buildRow("partA", grid.partA)}</div>
+      <div class="chord-grid-part-label">Part B (8 bars)</div>
+      <div class="chord-bar-row">${buildRow("partB", grid.partB)}</div>
+    `;
+
+    const collectGrid = () => {
+      const partA = [...card.querySelectorAll('.chord-bar-cell[data-part="partA"]')].map(i => i.value.trim() || "%");
+      const partB = [...card.querySelectorAll('.chord-bar-cell[data-part="partB"]')].map(i => i.value.trim() || "%");
+      return { partA, partB };
+    };
+
+    card.querySelectorAll(".chord-bar-cell").forEach(inp => {
+      inp.addEventListener("change", () => {
+        const key = `${item.id}__${idx}`;
+        privateChordGrids[key] = collectGrid();
+        saveJson(PRIVATE_CHORD_GRIDS_KEY, privateChordGrids);
+        renderChordDiagrams(item);
+      });
+    });
+
+    card.querySelector(".btn-grid-priv").addEventListener("click", (e) => {
+      const key = `${item.id}__${idx}`;
+      privateChordGrids[key] = collectGrid();
+      saveJson(PRIVATE_CHORD_GRIDS_KEY, privateChordGrids);
+      e.target.textContent = "Saved!";
+      setTimeout(() => { e.target.textContent = "Save Private"; }, 1200);
+    });
+
+    card.querySelector(".btn-grid-pub").addEventListener("click", async (e) => {
+      const key = `${item.id}__${idx}`;
+      savedChordGrids[key] = collectGrid();
+      saveJson(PUBLIC_CHORD_GRIDS_KEY, savedChordGrids);
+      delete privateChordGrids[key];
+      saveJson(PRIVATE_CHORD_GRIDS_KEY, privateChordGrids);
+      e.target.textContent = "Syncing…";
+      await autoPushCloudSync();
+      e.target.textContent = "Saved Public";
+      setTimeout(() => { e.target.textContent = "Save Public"; }, 1200);
+    });
+
+    chordGridContainer.appendChild(card);
+  });
+}
+
 function renderChordDiagrams(item) {
   const tunes = item.tunes || [];
   let chords = [];
   let fromInline = false;
 
-  tunes.forEach(t => {
+  tunes.forEach((t, idx) => {
+    const key = `${item.id}__${idx}`;
+    const customGrid = privateChordGrids[key] || savedChordGrids[key];
+    if (customGrid) {
+      [...customGrid.partA, ...customGrid.partB].forEach(c => {
+        if (c && c !== "%" && !chords.includes(c)) chords.push(c);
+      });
+    }
     const inline = extractChordsFromAbc(t.abc);
     if (inline.length) {
       fromInline = true;
@@ -1039,11 +1186,15 @@ function renderChordDiagrams(item) {
   });
 
   if (!chords.length) chords = ["D", "G", "A", "Em"];
-  chordsSourceNoteEl.textContent = fromInline
-    ? "Chords extracted from ABC notation."
-    : "Suggested chords across all keys in this tune / set.";
+  chordsSourceNoteEl.textContent = currentCapo
+    ? `Capo ${currentCapo}: showing played shapes (sounding chords transposed).`
+    : (fromInline ? "Chords extracted from ABC notation." : "Suggested chords across all keys in this tune / set.");
 
-  chordDiagramsEl.innerHTML = chords.map(ch => renderChordSvg(ch, activeTuning)).join("");
+  chordDiagramsEl.innerHTML = chords.map(ch => {
+    const shape = currentCapo ? transposeChordName(ch, -currentCapo) : ch;
+    const label = currentCapo && shape !== ch ? `${shape} (${ch})` : ch;
+    return renderChordSvg(shape, activeTuning, label);
+  }).join("");
 }
 
 function renderSheetMusicForSet(item) {
@@ -1205,6 +1356,7 @@ function renderActiveItem() {
   renderAutoLoopButtons(activeItem);
   renderSegmentsEditor();
   renderSheetMusicForSet(activeItem);
+  renderChordGrid(activeItem);
   renderChordDiagrams(activeItem);
 
   synthTuneSelect.innerHTML = "";
@@ -1219,9 +1371,160 @@ function renderActiveItem() {
 
 function selectItem(item) {
   activeItem = item;
+  mobileCurrentTitle.textContent = item.title;
+  sidebarEl.classList.remove("mobile-open");
   renderList();
   renderActiveItem();
 }
+
+// Mobile Drawer & Sticky Transport
+btnToggleDrawer.addEventListener("click", () => {
+  sidebarEl.classList.toggle("mobile-open");
+});
+
+btnMobilePlaySeq.addEventListener("click", () => btnPlaySequence.click());
+btnMobileStopSeq.addEventListener("click", () => btnStopSequence.click());
+btnMobileMet.addEventListener("click", () => btnMetToggle.click());
+
+// Web Audio Metronome & Count-in
+let audioCtx = null;
+let metIntervalId = null;
+let metStep = 0;
+
+function ensureAudioCtx() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+
+function playClick(accent = false) {
+  const ctx = ensureAudioCtx();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "triangle";
+  osc.frequency.value = accent ? 980 : 660;
+  gain.gain.setValueAtTime(accent ? 0.35 : 0.18, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.045);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start();
+  osc.stop(ctx.currentTime + 0.05);
+}
+
+function getMetronomeConfig() {
+  const bpm = Number(metBpmSlider.value) || 105;
+  const r = metRhythmEl.value;
+  if (r === "jig") return { intervalMs: (60000 / bpm) / 3, stepsPerBar: 6, accents: [0, 3] };
+  if (r === "slipjig") return { intervalMs: (60000 / bpm) / 3, stepsPerBar: 9, accents: [0, 3, 6] };
+  if (r === "polka") return { intervalMs: 60000 / bpm, stepsPerBar: 2, accents: [0] };
+  return { intervalMs: 60000 / bpm, stepsPerBar: 4, accents: [0, 2] };
+}
+
+function updateMetBpmDisplay() {
+  const bpm = Number(metBpmSlider.value);
+  let label = "Steady";
+  if (bpm <= 75) label = "Slow";
+  else if (bpm <= 95) label = "Practice";
+  else if (bpm > 115) label = "Festival";
+  metBpmDisplay.textContent = `${bpm} BPM (${label})`;
+}
+
+function startMetronome() {
+  stopMetronome();
+  metStep = 0;
+  const cfg = getMetronomeConfig();
+  playClick(cfg.accents.includes(0));
+  metStep = 1;
+  metIntervalId = setInterval(() => {
+    const c = getMetronomeConfig();
+    playClick(c.accents.includes(metStep % c.stepsPerBar));
+    metStep++;
+  }, cfg.intervalMs);
+  btnMetToggle.textContent = "Stop Metronome";
+  btnMetToggle.classList.add("btn-loop-on");
+  btnMobileMet.textContent = "Stop Met";
+  btnMobileMet.classList.add("btn-loop-on");
+}
+
+function stopMetronome() {
+  if (metIntervalId) {
+    clearInterval(metIntervalId);
+    metIntervalId = null;
+  }
+  btnMetToggle.textContent = "Start Metronome";
+  btnMetToggle.classList.remove("btn-loop-on");
+  btnMobileMet.textContent = "Metronome";
+  btnMobileMet.classList.remove("btn-loop-on");
+}
+
+btnMetToggle.addEventListener("click", () => {
+  if (metIntervalId) stopMetronome();
+  else startMetronome();
+});
+
+metBpmSlider.addEventListener("input", () => {
+  updateMetBpmDisplay();
+  if (metIntervalId) startMetronome();
+});
+
+metRhythmEl.addEventListener("change", () => {
+  if (metIntervalId) startMetronome();
+});
+
+btnMetMinus.addEventListener("click", () => {
+  metBpmSlider.value = String(Math.max(50, Number(metBpmSlider.value) - 5));
+  updateMetBpmDisplay();
+  if (metIntervalId) startMetronome();
+});
+
+btnMetPlus.addEventListener("click", () => {
+  metBpmSlider.value = String(Math.min(160, Number(metBpmSlider.value) + 5));
+  updateMetBpmDisplay();
+  if (metIntervalId) startMetronome();
+});
+
+async function runCountInIfEnabled() {
+  if (!countInToggle.checked) return;
+  const cfg = getMetronomeConfig();
+  for (let i = 0; i < cfg.stepsPerBar; i++) {
+    playClick(cfg.accents.includes(i));
+    await new Promise(res => setTimeout(res, cfg.intervalMs));
+  }
+}
+
+// Capo & DADGAD Cheatsheet
+capoSelect.addEventListener("change", () => {
+  currentCapo = Number(capoSelect.value) || 0;
+  if (activeItem) {
+    renderChordGrid(activeItem);
+    renderChordDiagrams(activeItem);
+  }
+});
+
+document.getElementById("btn-open-dadgad-cheatsheet").addEventListener("click", () => {
+  const chords = TUNINGS.dadgad.chords;
+  const groups = { D: [], G: [], A: [], Other: [] };
+  Object.entries(chords).forEach(([name, info]) => {
+    const g = info.group || "Other";
+    if (!groups[g]) groups[g] = [];
+    groups[g].push(name);
+  });
+
+  dadgadCheatsheetBody.innerHTML = Object.entries(groups)
+    .filter(([, list]) => list.length)
+    .map(([gName, list]) => `
+      <div>
+        <h4 class="cheatsheet-group-title">${gName} Family</h4>
+        <div class="cheatsheet-grid">
+          ${list.map(ch => renderChordSvg(ch, "dadgad")).join("")}
+        </div>
+      </div>
+    `).join("");
+
+  dadgadCheatsheetModal.showModal();
+});
 
 // Mode tabs
 tabModeMain.addEventListener("click", () => {
@@ -1252,6 +1555,7 @@ speedButtons.forEach(btn => {
     btn.classList.add("active");
     const rate = Number(btn.dataset.rate);
     mainPaceLabel.textContent = getPaceLabel(rate);
+    mobilePaceBadge.textContent = `${rate}×`;
     if (ytPlayer && typeof ytPlayer.setPlaybackRate === "function") ytPlayer.setPlaybackRate(rate);
     localAudio.playbackRate = rate;
     customSetControllers.forEach(c => c.setRate(rate));
@@ -1674,7 +1978,8 @@ function getCurrentCurationPayload() {
     editedTracks: savedEditedTracks,
     segments: savedSegmentsMap,
     customSets: savedCustomSets,
-    folders: savedFolders
+    folders: savedFolders,
+    chordGrids: savedChordGrids
   };
 }
 
@@ -1699,6 +2004,10 @@ function applyCurationPayload(remote) {
   if (Array.isArray(remote.folders)) {
     savedFolders = remote.folders;
     saveJson(PUBLIC_FOLDERS_KEY, savedFolders);
+  }
+  if (remote.chordGrids) {
+    savedChordGrids = { ...savedChordGrids, ...remote.chordGrids };
+    saveJson(PUBLIC_CHORD_GRIDS_KEY, savedChordGrids);
   }
 }
 
@@ -1867,6 +2176,8 @@ async function boot() {
 
     rebuildAllItems();
     activeItem = allItems[0];
+    if (activeItem) mobileCurrentTitle.textContent = activeItem.title;
+    updateMetBpmDisplay();
     renderList();
     renderActiveItem();
   } catch (err) {
