@@ -137,6 +137,19 @@
             <audio id="local-audio" controls style="width: 100%;"></audio>
           </div>
 
+          <!-- Quick YouTube Attach for Basic Tunes (sheet music only until video is added) -->
+          <div id="basic-yt-attach" class="cc-player-box hidden">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem;">
+              <span class="cc-now-playing" style="margin: 0;">Basic Tune (Sheet Music Only) — Attach a YouTube Recording:</span>
+              <a id="link-basic-yt-search" href="#" target="_blank" rel="noopener" class="ext-link">Search on YouTube ↗</a>
+            </div>
+            <div style="display: flex; gap: 0.45rem; flex-wrap: wrap; align-items: center;">
+              <input id="basic-yt-url" type="text" placeholder="Paste YouTube URL or Video ID…" style="flex: 1; min-width: 200px; padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--text);" />
+              <button id="btn-basic-yt-priv" class="btn btn-secondary btn-small" type="button">Save Private</button>
+              <button id="btn-basic-yt-pub" class="btn btn-primary btn-small" type="button">Save Public (Team)</button>
+            </div>
+          </div>
+
           <!-- Stacked Players for Custom Sets -->
           <div id="custom-set-players" class="custom-set-players hidden"></div>
 

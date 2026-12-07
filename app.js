@@ -191,6 +191,9 @@ localAudio.addEventListener("error", () => {
 });
 
 const customSetPlayersEl = document.getElementById("custom-set-players");
+const basicYtAttachEl = document.getElementById("basic-yt-attach");
+const linkBasicYtSearch = document.getElementById("link-basic-yt-search");
+const basicYtUrlInput = document.getElementById("basic-yt-url");
 const manualAbRow = document.getElementById("manual-ab-row");
 const segmentsBox = document.getElementById("segments-box");
 
@@ -1309,6 +1312,7 @@ function renderActiveItem() {
   if (activeItem.sourceType === "custom-set") {
     ytPlayerWrap.classList.add("hidden");
     localPlayerWrap.classList.add("hidden");
+    basicYtAttachEl.classList.add("hidden");
     localAudio.pause();
     if (ytPlayer && typeof ytPlayer.pauseVideo === "function") ytPlayer.pauseVideo();
     customSetPlayersEl.classList.remove("hidden");
@@ -1316,16 +1320,30 @@ function renderActiveItem() {
     segmentsListEl.classList.add("hidden");
     btnAddSegment.classList.add("hidden");
     renderCustomSetPlayers(activeItem);
-  } else if (activeItem.sourceType === "youtube") {
+  } else if (activeItem.sourceType === "youtube" && activeItem.videoId) {
     customSetPlayersEl.classList.add("hidden");
+    basicYtAttachEl.classList.add("hidden");
     manualAbRow.classList.remove("hidden");
     segmentsListEl.classList.remove("hidden");
     btnAddSegment.classList.remove("hidden");
     localPlayerWrap.classList.add("hidden");
     localAudio.pause();
     createOrLoadYtPlayer(activeItem.videoId);
+  } else if (activeItem.sourceType === "basic" || !activeItem.relativePath) {
+    customSetPlayersEl.classList.add("hidden");
+    ytPlayerWrap.classList.add("hidden");
+    localPlayerWrap.classList.add("hidden");
+    localAudio.pause();
+    if (ytPlayer && typeof ytPlayer.pauseVideo === "function") ytPlayer.pauseVideo();
+    manualAbRow.classList.remove("hidden");
+    segmentsListEl.classList.remove("hidden");
+    btnAddSegment.classList.remove("hidden");
+    basicYtAttachEl.classList.remove("hidden");
+    basicYtUrlInput.value = "";
+    linkBasicYtSearch.href = `https://www.youtube.com/results?search_query=${encodeURIComponent(activeItem.title + " irish")}`;
   } else {
     customSetPlayersEl.classList.add("hidden");
+    basicYtAttachEl.classList.add("hidden");
     manualAbRow.classList.remove("hidden");
     segmentsListEl.classList.remove("hidden");
     btnAddSegment.classList.remove("hidden");
@@ -1362,6 +1380,29 @@ function selectItem(item) {
   renderList();
   renderActiveItem();
 }
+
+function attachYoutubeToBasicTune(isPublic) {
+  if (!activeItem) return;
+  const vid = extractYoutubeIdSimple(basicYtUrlInput.value);
+  if (!vid) {
+    alert("Please enter a valid YouTube URL or 11-character Video ID.");
+    return;
+  }
+  const targetMap = isPublic ? savedEditedTracks : privateEditedTracks;
+  targetMap[activeItem.id] = {
+    ...(targetMap[activeItem.id] || {}),
+    videoId: vid,
+    sourceType: "youtube"
+  };
+  saveJson(isPublic ? EDITED_TRACKS_KEY : PRIVATE_EDITED_TRACKS_KEY, targetMap);
+  rebuildAllItems();
+  const updated = allItems.find(x => x.id === activeItem.id);
+  if (updated) selectItem(updated);
+  if (isPublic) autoPushCloudSync();
+}
+
+document.getElementById("btn-basic-yt-priv").addEventListener("click", () => attachYoutubeToBasicTune(false));
+document.getElementById("btn-basic-yt-pub").addEventListener("click", () => attachYoutubeToBasicTune(true));
 
 // Mobile Drawer & Sticky Transport
 btnToggleDrawer.addEventListener("click", () => {
