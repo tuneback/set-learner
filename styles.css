@@ -175,6 +175,16 @@ code, pre, .seg-time-input, .mono-status, #tempo-percent, #tempo-bpm, .chord-nam
   border-color: var(--accent);
 }
 
+.btn-danger {
+  color: #e5534b;
+  border-color: rgba(229, 83, 75, 0.4);
+}
+
+.btn-danger:hover {
+  background: rgba(229, 83, 75, 0.12);
+  border-color: #e5534b;
+}
+
 .btn-loop-on {
   background: var(--accent-dim);
   color: var(--accent);

@@ -4,6 +4,7 @@ const SEGMENTS_STORAGE_KEY = "irish_sesnovka_segments_v1";
 const CUSTOM_SETS_KEY = "irish_sesnovka_custom_sets_v1";
 const ADDED_TRACKS_KEY = "irish_sesnovka_added_tracks_v1";
 const EDITED_TRACKS_KEY = "irish_sesnovka_edited_tracks_v1";
+const DELETED_TRACKS_KEY = "irish_sesnovka_deleted_tracks_v1";
 const PUBLIC_FOLDERS_KEY = "irish_sesnovka_pub_folders_v1";
 const PUBLIC_CHORD_GRIDS_KEY = "irish_sesnovka_pub_grids_v1";
 
@@ -11,6 +12,7 @@ const PRIVATE_SEGMENTS_KEY = "irish_sesnovka_priv_segments_v1";
 const PRIVATE_CUSTOM_SETS_KEY = "irish_sesnovka_priv_custom_sets_v1";
 const PRIVATE_ADDED_TRACKS_KEY = "irish_sesnovka_priv_added_tracks_v1";
 const PRIVATE_EDITED_TRACKS_KEY = "irish_sesnovka_priv_edited_tracks_v1";
+const PRIVATE_DELETED_TRACKS_KEY = "irish_sesnovka_priv_deleted_tracks_v1";
 const PRIVATE_FOLDERS_KEY = "irish_sesnovka_priv_folders_v1";
 const PRIVATE_CHORD_GRIDS_KEY = "irish_sesnovka_priv_grids_v1";
 
@@ -110,6 +112,7 @@ let savedSegmentsMap = loadJson(SEGMENTS_STORAGE_KEY, {});
 let savedCustomSets = loadJson(CUSTOM_SETS_KEY, []);
 let savedAddedTracks = loadJson(ADDED_TRACKS_KEY, []);
 let savedEditedTracks = loadJson(EDITED_TRACKS_KEY, {});
+let savedDeletedTracks = loadJson(DELETED_TRACKS_KEY, []);
 let savedFolders = loadJson(PUBLIC_FOLDERS_KEY, []);
 let savedChordGrids = loadJson(PUBLIC_CHORD_GRIDS_KEY, {});
 
@@ -117,6 +120,7 @@ let privateSegmentsMap = loadJson(PRIVATE_SEGMENTS_KEY, {});
 let privateCustomSets = loadJson(PRIVATE_CUSTOM_SETS_KEY, []);
 let privateAddedTracks = loadJson(PRIVATE_ADDED_TRACKS_KEY, []);
 let privateEditedTracks = loadJson(PRIVATE_EDITED_TRACKS_KEY, {});
+let privateDeletedTracks = loadJson(PRIVATE_DELETED_TRACKS_KEY, []);
 let privateFolders = loadJson(PRIVATE_FOLDERS_KEY, []);
 let privateChordGrids = loadJson(PRIVATE_CHORD_GRIDS_KEY, {});
 
@@ -1900,6 +1904,99 @@ document.getElementById("btn-edit-track").addEventListener("click", () => {
   trackEditorModal.showModal();
 });
 
+document.getElementById("btn-delete-track").addEventListener("click", () => {
+  if (!activeItem) return;
+  const targetId = activeItem.id;
+  const targetTitle = activeItem.title;
+  if (!confirm(`Delete "${targetTitle}" completely?`)) return;
+
+  const isPrivateOnly = Boolean(activeItem.isPrivate);
+  let publicChanged = false;
+
+  if (isPrivateOnly) {
+    privateAddedTracks = privateAddedTracks.filter(x => x.id !== targetId);
+    privateCustomSets = privateCustomSets.filter(x => x.id !== targetId);
+    delete privateEditedTracks[targetId];
+    delete privateSegmentsMap[targetId];
+    delete privateChordGrids[targetId];
+    privateFolders.forEach(f => {
+      if (Array.isArray(f.trackIds)) f.trackIds = f.trackIds.filter(id => id !== targetId);
+    });
+    saveJson(PRIVATE_ADDED_TRACKS_KEY, privateAddedTracks);
+    saveJson(PRIVATE_CUSTOM_SETS_KEY, privateCustomSets);
+    saveJson(PRIVATE_EDITED_TRACKS_KEY, privateEditedTracks);
+    saveJson(PRIVATE_SEGMENTS_KEY, privateSegmentsMap);
+    saveJson(PRIVATE_CHORD_GRIDS_KEY, privateChordGrids);
+    saveJson(PRIVATE_FOLDERS_KEY, privateFolders);
+  } else {
+    const beforeAdded = savedAddedTracks.length;
+    const beforeSets = savedCustomSets.length;
+    savedAddedTracks = savedAddedTracks.filter(x => x.id !== targetId);
+    savedCustomSets = savedCustomSets.filter(x => x.id !== targetId);
+    if (savedAddedTracks.length !== beforeAdded) {
+      saveJson(ADDED_TRACKS_KEY, savedAddedTracks);
+      publicChanged = true;
+    }
+    if (savedCustomSets.length !== beforeSets) {
+      saveJson(CUSTOM_SETS_KEY, savedCustomSets);
+      publicChanged = true;
+    }
+    if (baseItems.some(b => b.id === targetId) && !savedDeletedTracks.includes(targetId)) {
+      savedDeletedTracks.push(targetId);
+      saveJson(DELETED_TRACKS_KEY, savedDeletedTracks);
+      publicChanged = true;
+    }
+    if (savedEditedTracks[targetId]) {
+      delete savedEditedTracks[targetId];
+      saveJson(EDITED_TRACKS_KEY, savedEditedTracks);
+      publicChanged = true;
+    }
+    if (savedSegmentsMap[targetId]) {
+      delete savedSegmentsMap[targetId];
+      saveJson(SEGMENTS_STORAGE_KEY, savedSegmentsMap);
+      publicChanged = true;
+    }
+    if (savedChordGrids[targetId]) {
+      delete savedChordGrids[targetId];
+      saveJson(PUBLIC_CHORD_GRIDS_KEY, savedChordGrids);
+      publicChanged = true;
+    }
+    savedFolders.forEach(f => {
+      if (Array.isArray(f.trackIds) && f.trackIds.includes(targetId)) {
+        f.trackIds = f.trackIds.filter(id => id !== targetId);
+        publicChanged = true;
+      }
+    });
+    if (publicChanged) {
+      saveJson(PUBLIC_FOLDERS_KEY, savedFolders);
+      autoPushCloudSync();
+    }
+
+    delete privateEditedTracks[targetId];
+    delete privateSegmentsMap[targetId];
+    delete privateChordGrids[targetId];
+    privateFolders.forEach(f => {
+      if (Array.isArray(f.trackIds)) f.trackIds = f.trackIds.filter(id => id !== targetId);
+    });
+    saveJson(PRIVATE_EDITED_TRACKS_KEY, privateEditedTracks);
+    saveJson(PRIVATE_SEGMENTS_KEY, privateSegmentsMap);
+    saveJson(PRIVATE_CHORD_GRIDS_KEY, privateChordGrids);
+    saveJson(PRIVATE_FOLDERS_KEY, privateFolders);
+  }
+
+  const currentIndex = allItems.findIndex(x => x.id === targetId);
+  rebuildAllItems();
+  if (allItems.length > 0) {
+    const nextIdx = Math.min(Math.max(currentIndex, 0), allItems.length - 1);
+    selectItem(allItems[nextIdx]);
+  } else {
+    activeItem = null;
+    tuneTitleEl.textContent = "No tracks";
+    tuneBadgesEl.innerHTML = "";
+    sessionLinksEl.innerHTML = "";
+  }
+});
+
 async function autoMatchSessionByTitle(rawTitle) {
   const parts = rawTitle
     .split(/[/|;,\n]| & | - | – | and /i)
@@ -2010,6 +2107,7 @@ function getCurrentCurationPayload() {
   return {
     addedTracks: savedAddedTracks,
     editedTracks: savedEditedTracks,
+    deletedTracks: savedDeletedTracks,
     segments: savedSegmentsMap,
     customSets: savedCustomSets,
     folders: savedFolders,
@@ -2026,6 +2124,10 @@ function applyCurationPayload(remote) {
   if (remote.editedTracks) {
     savedEditedTracks = { ...savedEditedTracks, ...remote.editedTracks };
     saveJson(EDITED_TRACKS_KEY, savedEditedTracks);
+  }
+  if (Array.isArray(remote.deletedTracks)) {
+    savedDeletedTracks = [...new Set(remote.deletedTracks)];
+    saveJson(DELETED_TRACKS_KEY, savedDeletedTracks);
   }
   if (remote.segments) {
     savedSegmentsMap = { ...savedSegmentsMap, ...remote.segments };
@@ -2164,13 +2266,15 @@ function applyAllEdits(item) {
 }
 
 function rebuildAllItems() {
+  const deletedSet = new Set([...savedDeletedTracks, ...privateDeletedTracks]);
   const mergedPrivCustom = privateCustomSets.map(x => applyAllEdits({ ...x, isPrivate: true }));
   const mergedPubCustom = savedCustomSets.map(x => applyAllEdits(x));
   const mergedPrivAdded = privateAddedTracks.map(x => applyAllEdits({ ...x, isPrivate: true }));
   const mergedPubAdded = savedAddedTracks.map(x => applyAllEdits(x));
   const mergedBase = baseItems.map(x => applyAllEdits(x));
 
-  allItems = [...mergedPrivCustom, ...mergedPubCustom, ...mergedPrivAdded, ...mergedPubAdded, ...mergedBase];
+  allItems = [...mergedPrivCustom, ...mergedPubCustom, ...mergedPrivAdded, ...mergedPubAdded, ...mergedBase]
+    .filter(item => !deletedSet.has(item.id));
   headerCountBadge.textContent = `${allItems.length} tracks`;
   initFilters();
   renderList();
@@ -2193,6 +2297,9 @@ async function boot() {
       }
       if (remoteCur.editedTracks) {
         savedEditedTracks = { ...remoteCur.editedTracks, ...savedEditedTracks };
+      }
+      if (Array.isArray(remoteCur.deletedTracks) && !savedDeletedTracks.length) {
+        savedDeletedTracks = remoteCur.deletedTracks;
       }
       if (remoteCur.segments) {
         savedSegmentsMap = { ...remoteCur.segments, ...savedSegmentsMap };
